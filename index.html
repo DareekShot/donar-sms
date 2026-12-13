@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dona tus SMS sospechosos</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+:root{--bg:#f5f7f7;--panel:#fff;--fg:#14211f;--muted:#5b6b68;--line:#d6dfdd;--accent:#0f6b5c;--bad:#b3261e;--badbg:#fbe9e7;--warn:#8a5a00;--warnbg:#fff4dc;--okbg:#e5f3e8;--ok:#1f7a3a;
+--display:'Space Grotesk',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1514;--panel:#16201e;--fg:#e4eeec;--muted:#93a6a2;--line:#2a3835;--accent:#4fc2ac;--bad:#ff8a80;--badbg:#3a1c1a;--warn:#f0c060;--warnbg:#33290f;--okbg:#17301f;--ok:#6ccf86;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-left,0px)) 48px;display:grid;gap:16px}
+h1{font-family:var(--display);font-size:1.5rem;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-size:1.08rem;margin:0}
+p{margin:0}.muted{color:var(--muted);font-size:.88rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px;min-width:0}
+.panel[aria-disabled="true"]{opacity:.45;pointer-events:none}
+ol,ul{margin:0;padding-left:20px;display:grid;gap:4px}
+label.chk{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;margin-top:3px;accent-color:var(--accent);flex:none}
+textarea,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+textarea{width:100%;min-height:90px;resize:vertical}
+textarea:focus,select:focus,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--accent);background:var(--accent);color:var(--panel);padding:9px 14px;border-radius:8px;cursor:pointer}
+button.sec,.btn.sec{background:transparent;color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--fg);border-color:var(--line);font-weight:500}
+.tabs button[aria-selected="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+input[type=file]{font:inherit;max-width:100%}
+.item{border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:8px}
+.item.off{opacity:.55}
+.item header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+.pill.s{background:var(--badbg);color:var(--bad)}.pill.m{background:var(--warnbg);color:var(--warn)}.pill.h{background:var(--okbg);color:var(--ok)}
+.item textarea{min-height:96px;font-size:.9rem}
+.meta{font-family:var(--mono);font-size:.75rem;color:var(--muted)}
+.stat{font-family:var(--mono);font-size:.85rem;font-variant-numeric:tabular-nums}
+.aviso{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px;font-size:.88rem}
+.okmsg{background:var(--okbg);color:var(--ok);border-radius:8px;padding:10px}
+progress{width:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <h1>Dona tus SMS sospechosos para una investigación sobre smishing en el Perú</h1>
+    <p class="muted">Proyecto de tesis de Ingeniería de Sistemas (Universidad de Lima). Buscamos SMS reales de estafa (bancos falsos, "hola ma", premios, SUNAT, paquetes) y también SMS legítimos de empresas, para entrenar un detector que funcione en el celular.</p>
+  </header>
+
+  <!-- PASO 1 -->
+  <section class="panel" id="p1">
+    <h2>1. Antes de empezar</h2>
+    <ul class="muted">
+      <li>Todo el filtrado ocurre <b>dentro de tu navegador</b>. Tus SMS no salen de tu celular o PC hasta que tú marques cuáles enviar.</li>
+      <li>Solo te mostramos mensajes de <b>números que no están en tus contactos</b>. Los SMS de tus contactos se descartan sin mirarlos.</li>
+      <li>Antes de enviar se borran automáticamente números de celular, DNI, tarjetas, cuentas y correos. Puedes editar cada mensaje para borrar cualquier otra cosa (por ejemplo, tu nombre).</li>
+      <li>No guardamos tu número, tu nombre ni el remitente: solo el texto anonimizado, el mes en que llegó y el tipo de remitente (código corto, nombre de empresa o número).</li>
+      <li>Los datos se usan solo para esta investigación académica, conforme a la Ley N.° 29733 de Protección de Datos Personales. Puedes pedir que se borre tu aporte con el código que verás al final.</li>
+    </ul>
+    <label class="chk"><input type="checkbox" id="consiento"><span>Tengo 18 años o más, leí lo anterior y acepto donar los mensajes que yo seleccione.</span></label>
+  </section>
+
+  <!-- PASO 2 -->
+  <section class="panel" id="p2" aria-disabled="true">
+    <h2>2. Carga tus mensajes</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="xml">Android: respaldo completo</button>
+      <button role="tab" aria-selected="false" data-tab="img">iPhone o Android: capturas</button>
+      <button role="tab" aria-selected="false" data-tab="txt">Pegar texto</button>
+    </div>
+
+    <div data-panel="xml" style="display:grid;gap:10px">
+      <ol class="muted">
+        <li>Instala la app gratuita <b>SMS Backup &amp; Restore</b> (de SyncTech) desde Play Store.</li>
+        <li>Toca <b>Crear una copia de seguridad</b>, deja marcado solo <b>Mensajes</b> y elige guardar en el teléfono.</li>
+        <li>Sube aquí el archivo <span class="meta">sms-….xml</span> que se creó (en la carpeta Descargas o SMSBackupRestore).</li>
+      </ol>
+      <input type="file" id="fxml" accept=".xml,text/xml">
+    </div>
+
+    <div data-panel="img" hidden style="display:grid;gap:10px">
+      <p class="muted">Toma capturas de pantalla de los SMS sospechosos (en iPhone, revisa la carpeta <b>Remitentes desconocidos</b> o <b>No deseados</b> de Mensajes). Puedes subir varias a la vez; el texto se lee en tu navegador y luego puedes corregirlo.</p>
+      <input type="file" id="fimg" accept="image/*" multiple>
+      <progress id="ocrprog" value="0" max="1" hidden></progress>
+    </div>
+
+    <div data-panel="txt" hidden style="display:grid;gap:10px">
+      <textarea id="ttxt" placeholder="Pega aquí uno o varios SMS. Separa cada mensaje con una línea en blanco."></textarea>
+      <div class="row"><button id="btxt" class="sec">Agregar</button></div>
+    </div>
+    <p class="stat" id="resumen" aria-live="polite"></p>
+  </section>
+
+  <!-- PASO 3 -->
+  <section class="panel" id="p3" aria-disabled="true">
+    <h2>3. Revisa y elige qué donar</h2>
+    <p class="muted">Ordenados del más sospechoso al menos. Vienen marcados los que el detector considera de riesgo. Los SMS legítimos de empresas (bancos, delivery, operadoras) también nos sirven: márcalos con la etiqueta Legítimo. Desmarca los que no quieras enviar y corrige la etiqueta si te equivocas o nos equivocamos.</p>
+    <div class="row">
+      <button class="sec" id="todos">Marcar todos</button>
+      <button class="sec" id="ninguno">Desmarcar todos</button>
+      <label class="chk" style="align-items:center"><input type="checkbox" id="verbajo"><span class="muted">Mostrar también los de riesgo bajo</span></label>
+    </div>
+    <div id="lista" style="display:grid;gap:10px"></div>
+  </section>
+
+  <!-- PASO 4 -->
+  <section class="panel" id="p4" aria-disabled="true">
+    <h2>4. Enviar</h2>
+    <p class="stat" id="cuenta"></p>
+    <div class="row">
+      <button id="enviar">Donar los mensajes marcados</button>
+      <button class="sec" id="descargar">Descargar en un archivo</button>
+    </div>
+    <div id="fin" aria-live="polite"></div>
+  </section>
+
+  <p class="muted">¿Dudas o quieres borrar tu aporte? Escribe al responsable del proyecto indicando tu código de donante.</p>
+</div>
+
+<script src="motor.js"></script>
+<script>
+// Pon aquí la URL de la aplicación web de Google Apps Script (ver LEEME.md). Vacía = solo descarga.
+const URL_ENVIO = 'https://script.google.com/macros/s/AKfycbxAR44Zu5iEtaALV-OqcYSQiUPzfM2TEJuPxQ2eVX90VHPdnxcHba_uGX0p3BYKXaGm/exec';
+const VERSION = 'donar-sms-0.1';
+const UMBRAL_MARCA = 50;   // riesgo (%) desde el que un SMS viene marcado
+const UMBRAL_LISTA = 15;   // por debajo solo se muestra con "riesgo bajo"
+
+const $ = id => document.getElementById(id);
+let motor = null;
+const items = [];                     // {id,texto,original,riesgo,mes,remitente,fuente,etiqueta,marcado}
+const vistos = new Set();             // evita duplicados exactos
+const donante = localStorage.getItem('donante') || (crypto.randomUUID ? crypto.randomUUID().slice(0,8) : Math.random().toString(36).slice(2,10));
+localStorage.setItem('donante', donante);
+
+fetch('modelo.json').then(r => r.json()).then(M => { motor = crearMotor(M); })
+  .catch(e => { $('resumen').textContent = 'No se pudo cargar el detector: ' + e; });
+
+/* ---------- consentimiento y pestañas ---------- */
+$('consiento').onchange = e => { $('p2').setAttribute('aria-disabled', !e.target.checked); actualizar(); };
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.tab);
+});
+
+/* ---------- anonimización ---------- */
+function anonimizar(t) {
+  return t
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[CORREO]')
+    .replace(/(?<!\d)(?:\d[ -]?){13,19}(?!\d)/g, '[TARJETA]')                   // tarjetas y cuentas largas
+    .replace(/(?<!\d)\d{3}-\d{7,8}-\d-\d{2}(?!\d)/g, '[CUENTA]')                 // formato de cuenta bancaria
+    .replace(/(?:\+?51[\s-]?)?(?<!\d)9\d{2}[\s-]?\d{3}[\s-]?\d{3}(?!\d)/g, '[CELULAR]')
+    .replace(/(?<![\d/])\d{8}(?![\d])/g, '[DNI]');
+}
+// Enlaces "desactivados" para que nadie los abra por error; se revierte fácil para el modelo.
+const desactivar = t => t.replace(/https?:\/\//gi, m => m.replace(/http/i, 'hxxp')).replace(/(\w)\.(?=[a-z]{2,6}\b)/gi, '$1[.]');
+
+function tipoRemitente(dir) {
+  const d = (dir || '').replace(/[\s()+-]/g, '');
+  if (!d) return 'desconocido';
+  if (/[a-z]/i.test(d)) return 'alfanumerico';
+  if (d.length <= 6) return 'codigo_corto';
+  if (/^(51)?9\d{8}$/.test(d)) return 'celular_pe';
+  if (/^(51)?0?1\d{7}$/.test(d)) return 'fijo_pe';
+  return 'numero_otro';
+}
+
+function agregar(texto, extra) {
+  texto = (texto || '').replace(/\r/g, '').trim();
+  if (texto.length < 8) return false;
+  const clave = texto.toLowerCase().replace(/\s+/g, ' ');
+  if (vistos.has(clave)) return false;
+  vistos.add(clave);
+  const riesgo = motor ? motor.riesgo(motor.puntaje(texto).s) : 0;
+  items.push(Object.assign({ id: items.length, original: texto, texto: anonimizar(texto), riesgo,
+    etiqueta: riesgo >= UMBRAL_MARCA ? 'smishing' : 'nose', marcado: riesgo >= UMBRAL_MARCA }, extra));
+  return true;
+}
+
+/* ---------- fuente 1: XML de SMS Backup & Restore ---------- */
+$('fxml').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('resumen').textContent = 'Leyendo ' + f.name + '…';
+  const xml = new DOMParser().parseFromString(await f.text(), 'text/xml');
+  const sms = [...xml.getElementsByTagName('sms')];
+  let recibidos = 0, contactos = 0, nuevos = 0;
+  for (const s of sms) {
+    if (s.getAttribute('type') !== '1') continue;                  // solo recibidos
+    recibidos++;
+    const nombre = (s.getAttribute('contact_name') || '').trim();
+    if (nombre && nombre !== '(Unknown)' && nombre !== '(Desconocido)') { contactos++; continue; }  // contactos: se descartan
+    const fecha = new Date(+s.getAttribute('date'));
+    const mes = isNaN(fecha) ? '' : fecha.toISOString().slice(0, 7);
+    if (agregar(s.getAttribute('body'), { mes, remitente: tipoRemitente(s.getAttribute('address')), fuente: 'xml' })) nuevos++;
+  }
+  $('resumen').textContent = `${sms.length} SMS en el respaldo · ${recibidos} recibidos · ${contactos} de contactos descartados sin mirarlos · ${nuevos} de desconocidos para revisar`;
+  actualizar();
+};
+
+/* ---------- fuente 2: capturas con OCR (Tesseract.js, en el navegador) ---------- */
+let tesseract = null;
+function cargarTesseract() {
+  if (tesseract) return tesseract;
+  tesseract = new Promise((ok, mal) => { const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
+  return tesseract;
+}
+// Quita líneas típicas de la interfaz de Mensajes (horas, "Mensaje de texto", etc.)
+const limpiarOCR = t => t.split('\n').map(l => l.trim())
+  .filter(l => l && !/^(hoy|ayer|mensaje de texto|text message|sms|imessage|\d{1,2}:\d{2}(\s?[ap]\.?\s?m\.?)?)$/i.test(l) && !/^\d{1,2}:\d{2}/.test(l))
+  .join(' ').replace(/\s+/g, ' ');
+$('fimg').onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  const prog = $('ocrprog'); prog.hidden = false; prog.max = files.length; prog.value = 0;
+  $('resumen').textContent = 'Cargando el lector de texto (solo la primera vez)…';
+  try { await cargarTesseract(); } catch (err) { $('resumen').textContent = 'No se pudo cargar el lector de texto. Usa "Pegar texto".'; return; }
+  const worker = await Tesseract.createWorker('spa');
+  let nuevos = 0;
+  for (const f of files) {
+    $('resumen').textContent = `Leyendo captura ${prog.value + 1} de ${files.length}…`;
+    const { data } = await worker.recognize(f);
+    if (agregar(limpiarOCR(data.text), { mes: new Date().toISOString().slice(0, 7), remitente: 'desconocido', fuente: 'captura' })) nuevos++;
+    prog.value++;
+  }
+  await worker.terminate(); prog.hidden = true;
+  $('resumen').textContent = `${nuevos} capturas leídas. Revisa el texto de cada una abajo: el lector puede equivocarse.`;
+  actualizar();
+};
+
+/* ---------- fuente 3: texto pegado ---------- */
+$('btxt').onclick = () => {
+  let n = 0;
+  $('ttxt').value.split(/\n\s*\n/).forEach(t => { if (agregar(t, { mes: new Date().toISOString().slice(0, 7), remitente: 'desconocido', fuente: 'texto' })) n++; });
+  $('ttxt').value = ''; $('resumen').textContent = `${n} mensajes agregados.`; actualizar();
+};
+
+/* ---------- lista de revisión ---------- */
+const ETIQ = { smishing: 'Estafa / smishing', publicidad: 'Publicidad', legitimo: 'Legítimo', nose: 'No estoy seguro' };
+function pintar() {
+  const cont = $('lista'); cont.innerHTML = '';
+  const bajos = $('verbajo').checked;
+  const orden = [...items].sort((a, b) => b.riesgo - a.riesgo).filter(i => bajos || i.riesgo >= UMBRAL_LISTA || i.marcado || i.remitente === 'alfanumerico' || i.remitente === 'codigo_corto');
+  for (const it of orden) {
+    const div = document.createElement('div'); div.className = 'item' + (it.marcado ? '' : ' off');
+    const cls = it.riesgo >= UMBRAL_MARCA ? 's' : it.riesgo >= UMBRAL_LISTA ? 'm' : 'h';
+    div.innerHTML = `<header><label class="chk" style="align-items:center"><input type="checkbox" ${it.marcado ? 'checked' : ''}><span>Donar</span></label>
+      <span class="pill ${cls}">Riesgo ${it.riesgo.toFixed(0)} %</span></header>
+      <textarea aria-label="Texto anonimizado"></textarea>
+      <div class="row"><select aria-label="Etiqueta">${Object.entries(ETIQ).map(([k, v]) => `<option value="${k}" ${k === it.etiqueta ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <span class="meta">${it.mes || 'sin fecha'} · ${it.remitente} · ${it.fuente}</span></div>`;
+    const ta = div.querySelector('textarea'); ta.value = it.texto;
+    ta.oninput = () => { it.texto = ta.value; };
+    div.querySelector('select').onchange = e => { it.etiqueta = e.target.value; };
+    div.querySelector('input').onchange = e => { it.marcado = e.target.checked; div.classList.toggle('off', !it.marcado); contar(); };
+    cont.appendChild(div);
+  }
+  const ocultos = items.length - orden.length;
+  if (ocultos > 0) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = `${ocultos} mensajes de riesgo bajo ocultos.`; cont.appendChild(p); }
+}
+function contar() {
+  const n = items.filter(i => i.marcado).length;
+  $('cuenta').textContent = `${n} mensajes marcados para donar.`;
+  $('enviar').disabled = $('descargar').disabled = n === 0;
+}
+function actualizar() {
+  const ok = $('consiento').checked && items.length > 0;
+  $('p3').setAttribute('aria-disabled', !ok); $('p4').setAttribute('aria-disabled', !ok);
+  pintar(); contar();
+}
+$('verbajo').onchange = pintar;
+$('todos').onclick = () => { items.forEach(i => i.marcado = true); actualizar(); };
+$('ninguno').onclick = () => { items.forEach(i => i.marcado = false); actualizar(); };
+
+/* ---------- envío ---------- */
+function filas() {
+  const hoy = new Date().toISOString();
+  return items.filter(i => i.marcado).map(i => ({
+    donante, enviado: hoy, version: VERSION, fuente: i.fuente, mes: i.mes, remitente: i.remitente,
+    etiqueta_donante: i.etiqueta, riesgo_modelo: +i.riesgo.toFixed(1),
+    editado: anonimizar(i.original) !== i.texto, texto: desactivar(anonimizar(i.texto))   // se anonimiza otra vez por si el donante pegó algo
+  }));
+}
+$('descargar').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(filas(), null, 1)], { type: 'application/json' }));
+  a.download = `sms_donados_${donante}.json`; a.click();
+};
+$('enviar').onclick = async () => {
+  const datos = filas();
+  if (!URL_ENVIO) { $('fin').innerHTML = '<p class="aviso">El envío aún no está activado en esta versión de prueba. Usa "Descargar en un archivo" y mándalo al responsable.</p>'; return; }
+  $('enviar').disabled = true; $('enviar').textContent = 'Enviando…';
+  try {
+    // text/plain evita la verificación CORS; Apps Script lo recibe igual en e.postData.contents
+    await fetch(URL_ENVIO, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(datos) });
+    $('fin').innerHTML = `<p class="okmsg">¡Gracias! Enviaste ${datos.length} mensajes. Tu código de donante es <b>${donante}</b>; guárdalo si luego quieres que borremos tu aporte.</p>`;
+    items.forEach(i => i.marcado = false); actualizar();
+  } catch (err) {
+    $('fin').innerHTML = '<p class="aviso">No se pudo enviar (' + err + '). Usa "Descargar en un archivo".</p>';
+  }
+  $('enviar').textContent = 'Donar los mensajes marcados';
+};
+</script>
+</body>
+</html>

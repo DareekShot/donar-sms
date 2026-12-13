@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<smses count="6">
+<sms protocol="0" address="+51987654321" date="1764000000000" type="1" body="Su cuenta BCP fue bloqueada. Verifique en https://bcp-seguro.info/x8 o llame al 987 654 321" contact_name="(Unknown)" />
+<sms protocol="0" address="+51912345678" date="1764100000000" type="1" body="Hola ma, cambie de numero, yapeame S/ 200 urgente porfa" contact_name="(Unknown)" />
+<sms protocol="0" address="+51911111111" date="1764200000000" type="1" body="Ya llegue, te veo a las 6 en la casa" contact_name="Mamá" />
+<sms protocol="0" address="BCP" date="1764300000000" type="1" body="BCP: Tu codigo de verificacion es 483920. No lo compartas." contact_name="(Unknown)" />
+<sms protocol="0" address="+51900000000" date="1764400000000" type="2" body="mensaje enviado por mi" contact_name="(Unknown)" />
+<sms protocol="0" address="72345" date="1764500000000" type="1" body="SUNAT: Tiene una devolucion pendiente de S/ 350.00. Valide sus datos con su DNI 45678912 en sunat-devolucion.info" contact_name="(Unknown)" />
+</smses>
