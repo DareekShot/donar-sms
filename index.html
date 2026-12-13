@@ -121,7 +121,7 @@ footer{padding:10px 0 40px;text-align:center}
       Tesis · Ingeniería de Sistemas · Universidad de Lima
     </span>
     <h1>¿Te llegó un SMS raro? <em>Ayúdanos a frenar las estafas.</em></h1>
-    <p class="lead">Revisa si es estafa en segundos y dónalo de forma anónima para entrenar un detector hecho en el Perú.</p>
+    <p class="lead">Dona de forma anónima los SMS de estafa (y las promociones reales) que te llegan, para entrenar un detector hecho en el Perú.</p>
     <div class="bubbles" aria-hidden="true">
       <div class="bubble">Su cuenta BCP fue bloqueada. Verifique urgente en bcp-verifica.info <span class="tag">ESTAFA</span></div>
       <div class="bubble">Hola ma, cambié de número. Yapéame S/ 200 porfa, es urgente <span class="tag">ESTAFA</span></div>
@@ -135,7 +135,7 @@ footer{padding:10px 0 40px;text-align:center}
 
 <main class="wrap">
   <section class="card" id="check">
-    <span class="kicker">Paso rápido · 10 segundos</span>
+    <span class="kicker">Paso rápido · detector en entrenamiento</span>
     <h2>¿Es estafa? Pégalo aquí</h2>
     <textarea id="sms" placeholder="Pega el SMS que te llegó…"></textarea>
     <button class="btn big" id="revisar">Revisar SMS</button>
@@ -231,7 +231,7 @@ footer{padding:10px 0 40px;text-align:center}
 const URL_ENVIO = 'https://script.google.com/macros/s/AKfycbxAR44Zu5iEtaALV-OqcYSQiUPzfM2TEJuPxQ2eVX90VHPdnxcHba_uGX0p3BYKXaGm/exec';
 const CONTACTO = '20225304@aloe.ulima.edu.pe';            // correo de contacto para borrar aportes (ponlo antes de difundir)
 const META = 1000;
-const VERSION = 'donar-sms-0.3';
+const VERSION = 'donar-sms-0.5';
 const UMBRAL_MARCA = 50, UMBRAL_LISTA = 15;
 
 const $ = id => document.getElementById(id);
@@ -293,10 +293,14 @@ const nivel = r => r >= UMBRAL_MARCA ? 's' : r >= UMBRAL_LISTA ? 'm' : 'h';
 $('revisar').onclick = () => {
   const t = $('sms').value.trim(); if (!t || !motor) return;
   const r = riesgoDe(t), n = nivel(r), v = $('veredicto');
-  v.hidden = false; v.className = 'verdict ' + n; $('vico').innerHTML = ICO[n];
-  $('vtit').textContent = n === 's' ? 'Parece estafa' : n === 'm' ? 'Ten cuidado' : 'Parece legítimo';
-  $('vsub').textContent = `Riesgo ${r.toFixed(0)} %. ` + (n === 's' ? 'No abras el enlace ni respondas.' : n === 'm' ? 'No compartas datos ni claves.' : 'Aun así, nunca compartas tus claves.');
-  $('vbar').style.width = Math.max(4, r) + '%';
+  v.hidden = false;
+  // El detector aún se está entrenando con SMS reales: nunca se le dice a nadie que un SMS es seguro.
+  const enlace = /https?:\/\/|www\.|\b[\w-]+\.(?:com|net|info|xyz|top|click|shop|site|link|cc|sbs|pe|ly|is)\b/i.test(t);
+  const nn = n === 'h' && enlace ? 'm' : n; v.className = 'verdict ' + nn; $('vico').innerHTML = ICO[nn];
+  $('vtit').textContent = nn === 's' ? 'Parece estafa' : 'Ten cuidado';
+  $('vsub').textContent = nn === 's' ? 'No abras el enlace ni respondas.'
+    : 'Nuestro detector todavía está aprendiendo y no puede asegurar que sea seguro. No abras enlaces de números desconocidos ni compartas claves; si dudas, entra directo a la app oficial.';
+  $('vbar').parentElement.hidden = true;
   $('donarUno').disabled = false; $('donarUno').textContent = 'Donar este SMS';
 };
 $('donarUno').onclick = () => {
@@ -339,11 +343,18 @@ async function preparar(f) {
   // En capturas verticales se recorta la barra de estado (arriba) y la caja de escribir (abajo)
   const vertical = bmp.height > bmp.width * 1.5;
   const y0 = vertical ? Math.round(bmp.height * 0.035) : 0, h = vertical ? Math.round(bmp.height * 0.875) : bmp.height;
-  const c = document.createElement('canvas'); c.width = bmp.width * 2; c.height = h * 2;
+  const k = Math.min(2, 2400 / bmp.width);                        // tamaño de trabajo ~1500-2400 px de ancho
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(h * k);
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, y0, bmp.width, h, 0, 0, c.width, c.height);
   const im = x.getImageData(0, 0, c.width, c.height), d = im.data; let suma = 0;
-  for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = g; suma += g; }
-  if (suma / (d.length / 4) < 110) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
+  for (let i = 0; i < d.length; i += 4) suma += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  const oscuro = suma / (d.length / 4) < 110;
+  // Los enlaces son azules: en modo oscuro se usa el canal más brillante (azul = blanco) y se invierte;
+  // en modo claro el canal más oscuro (azul = negro). Así el enlace queda tan nítido como el texto.
+  for (let i = 0; i < d.length; i += 4) {
+    const v = oscuro ? 255 - Math.max(d[i], d[i + 1], d[i + 2]) : Math.min(d[i], d[i + 1], d[i + 2]);
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
   x.putImageData(im, 0, 0);
   return c;
 }
