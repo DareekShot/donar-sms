@@ -24,7 +24,10 @@ function doPost(e) {
   }
 }
 
-// Al abrir la URL en el navegador (GET) solo confirma que está activa.
+// GET: devuelve cuántos SMS se han donado (para el contador de la portada).
 function doGet() {
-  return ContentService.createTextOutput('OK: el receptor de SMS donados está activo. Los envíos llegan por POST desde la página.');
+  const hoja = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  const total = Math.max(0, hoja.getLastRow() - 1);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, total: total }))
+    .setMimeType(ContentService.MimeType.JSON);
 }
