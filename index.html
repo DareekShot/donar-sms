@@ -188,7 +188,8 @@ footer{padding:10px 0 40px;text-align:center}
     <span class="kicker">Revisa antes de enviar</span>
     <h2>Esto encontramos</h2>
     <div class="stats"><div class="stat"><b id="sTot">0</b><span>para revisar</span></div><div class="stat"><b id="sRies">0</b><span>de riesgo</span></div><div class="stat"><b id="sMarc">0</b><span>marcados</span></div></div>
-    <p class="small muted">Ya borramos números, DNI, tarjetas y correos. Edita si ves tu nombre u otro dato. Los SMS legítimos de empresas también sirven: márcalos como "Legítimo".</p>
+    <p class="small muted">Ya borramos números, DNI, tarjetas y correos. Para cada SMS elige qué es: <b>Estafa</b>, <b>Publicidad</b> (promociones reales de bancos o tiendas) o <b>Legítimo</b>. Las promociones reales también nos sirven mucho.</p>
+    <label class="small" style="display:grid;gap:4px">Tu nombre, para borrarlo de los SMS (opcional, no se envía)<input id="nombre" autocomplete="given-name" style="font:inherit;padding:9px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)"></label>
     <div class="row"><button class="ghost" id="todos">Marcar todos</button><button class="ghost" id="ninguno">Ninguno</button><button class="link" id="verbajo">Ver también los de riesgo bajo</button></div>
     <div id="lista" style="display:grid;gap:10px"></div>
   </section>
@@ -225,11 +226,12 @@ footer{padding:10px 0 40px;text-align:center}
 <footer class="wrap small muted">Proyecto de tesis sobre detección de smishing en el Perú · Universidad de Lima<br><span id="contacto"></span></footer>
 
 <script src="motor.js"></script>
+<script src="ocr_captura.js"></script>
 <script>
 const URL_ENVIO = 'https://script.google.com/macros/s/AKfycbxAR44Zu5iEtaALV-OqcYSQiUPzfM2TEJuPxQ2eVX90VHPdnxcHba_uGX0p3BYKXaGm/exec';
 const CONTACTO = '20225304@aloe.ulima.edu.pe';            // correo de contacto para borrar aportes (ponlo antes de difundir)
 const META = 1000;
-const VERSION = 'donar-sms-0.2';
+const VERSION = 'donar-sms-0.3';
 const UMBRAL_MARCA = 50, UMBRAL_LISTA = 15;
 
 const $ = id => document.getElementById(id);
@@ -241,7 +243,8 @@ localStorage.setItem('donante', donante);
 if (CONTACTO) $('contacto').innerHTML = `Contacto: <a href="mailto:${CONTACTO}">${CONTACTO}</a>`;
 $('metaN').textContent = fmt(META);
 
-fetch('modelo.json').then(r => r.json()).then(M => { motor = crearMotor(M); }).catch(() => { $('estado').textContent = 'No se pudo cargar el detector. Recarga la página.'; });
+let TLDS = 'com|net|org|info|xyz|top|online|click|site|link|app|shop|store|pe|ly|co|me|io|cc|us|es|sbs|is|cl|gob|edu|vip|lat|icu|buzz';
+fetch('modelo.json').then(r => r.json()).then(M => { motor = crearMotor(M); TLDS = M.tlds + '|sbs|is|cl|gob|edu'; }).catch(() => { $('estado').textContent = 'No se pudo cargar el detector. Recarga la página.'; });
 
 // contador público (requiere el doGet con ?accion=total del Apps Script)
 fetch(URL_ENVIO + '?accion=total').then(r => r.json()).then(d => {
@@ -251,13 +254,19 @@ fetch(URL_ENVIO + '?accion=total').then(r => r.json()).then(d => {
 }).catch(() => {});
 
 function anonimizar(t) {
+  const nom = ($('nombre') && $('nombre').value || '').trim();
+  if (nom.length >= 3) nom.split(/\s+/).filter(w => w.length >= 3).forEach(w => { t = t.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[NOMBRE]'); });
   return t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[CORREO]')
     .replace(/(?<!\d)(?:\d[ -]?){13,19}(?!\d)/g, '[TARJETA]')
     .replace(/(?<!\d)\d{3}-\d{7,8}-\d-\d{2}(?!\d)/g, '[CUENTA]')
     .replace(/(?:\+?51[\s-]?)?(?<!\d)9\d{2}[\s-]?\d{3}[\s-]?\d{3}(?!\d)/g, '[CELULAR]')
     .replace(/(?<![\d/])\d{8}(?!\d)/g, '[DNI]');
 }
-const desactivar = t => t.replace(/https?:\/\//gi, m => m.replace(/http/i, 'hxxp')).replace(/(\w)\.(?=[a-z]{2,6}\b)/gi, '$1[.]');
+const desactivar = t => t.replace(new RegExp(`(?:https?:\\/\\/)?(?:[\\w-]+\\.)+(?:${TLDS})(?![\\w-])(?:\\/\\S*)?`, 'gi'), u => {
+  const i = u.indexOf('/', u.indexOf('://') + 3 > 2 ? u.indexOf('://') + 3 : 0);
+  const host = i > 0 ? u.slice(0, i) : u, resto = i > 0 ? u.slice(i) : '';
+  return host.replace(/^http/i, 'hxxp').replace(/\.(?!\/)/g, '[.]').replace('hxxp[.]', 'hxxp.') + resto;
+});
 function tipoRemitente(dir) {
   const d = (dir || '').replace(/[\s()+-]/g, '');
   if (!d) return 'desconocido'; if (/[a-z]/i.test(d)) return 'alfanumerico'; if (d.length <= 6) return 'codigo_corto';
@@ -270,7 +279,7 @@ function agregar(texto, extra) {
   if (texto.length < 8) return false;
   const k = texto.toLowerCase().replace(/\s+/g, ' '); if (vistos.has(k)) return false; vistos.add(k);
   const riesgo = riesgoDe(texto);
-  items.push(Object.assign({ original: texto, texto: anonimizar(texto), riesgo, etiqueta: riesgo >= UMBRAL_MARCA ? 'smishing' : 'nose', marcado: riesgo >= UMBRAL_MARCA }, extra));
+  items.push(Object.assign({ original: texto, texto: anonimizar(texto), riesgo, etiqueta: 'nose', marcado: riesgo >= UMBRAL_MARCA }, extra));
   return true;
 }
 const ICO = {
@@ -324,16 +333,35 @@ $('fxml').onchange = async e => {
 let tess = null;
 const cargarTess = () => tess || (tess = new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = ok; s.onerror = mal; document.head.appendChild(s); }));
 const limpiarOCR = t => t.split('\n').map(l => l.trim()).filter(l => l && !/^(hoy|ayer|mensaje de texto|text message|sms|imessage)$/i.test(l) && !/^\d{1,2}:\d{2}/.test(l)).join(' ').replace(/\s+/g, ' ');
+// Prepara la captura para el OCR: escala de grises, invierte el modo oscuro y duplica el tamaño.
+async function preparar(f) {
+  const bmp = await createImageBitmap(f);
+  // En capturas verticales se recorta la barra de estado (arriba) y la caja de escribir (abajo)
+  const vertical = bmp.height > bmp.width * 1.5;
+  const y0 = vertical ? Math.round(bmp.height * 0.035) : 0, h = vertical ? Math.round(bmp.height * 0.875) : bmp.height;
+  const c = document.createElement('canvas'); c.width = bmp.width * 2; c.height = h * 2;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, y0, bmp.width, h, 0, 0, c.width, c.height);
+  const im = x.getImageData(0, 0, c.width, c.height), d = im.data; let suma = 0;
+  for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = g; suma += g; }
+  if (suma / (d.length / 4) < 110) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
+  x.putImageData(im, 0, 0);
+  return c;
+}
 $('fimg').onchange = async e => {
   const files = [...e.target.files]; if (!files.length) return;
   const p = $('ocrprog'); p.hidden = false; p.max = files.length; p.value = 0;
   $('estado').textContent = 'Preparando el lector de texto (la primera vez tarda un poco)…';
   try { await cargarTess(); } catch { $('estado').textContent = 'No se pudo cargar el lector. Usa "Pegar varios textos".'; return; }
-  const w = await Tesseract.createWorker('spa'); let n = 0;
+  const w = await Tesseract.createWorker('spa'); await w.setParameters({ tessedit_pageseg_mode: '4' });
+  let n = 0;
   for (const f of files) { $('estado').textContent = `Leyendo captura ${p.value + 1} de ${files.length}…`;
-    const { data } = await w.recognize(f); if (agregar(limpiarOCR(data.text), { mes: mesHoy(), remitente: 'desconocido', fuente: 'captura' })) n++; p.value++; }
+    const { data } = await w.recognize(await preparar(f));
+    for (const m of OCRCaptura.parsearCaptura(data.text))
+      if (agregar(m.texto, { mes: m.mes, remitente: m.remitente, fuente: m.incompleto ? 'captura_incompleta' : 'captura' })) {
+        const it = items[items.length - 1]; it.marcado = !m.incompleto; n++; }
+    p.value++; }
   await w.terminate(); p.hidden = true;
-  $('estado').textContent = `${n} capturas leídas. Revisa el texto: el lector puede equivocarse.`;
+  $('estado').textContent = `${n} SMS encontrados en ${files.length} capturas. Revisa el texto: el lector puede equivocarse en letras sueltas.`;
   mostrar(); $('rev').scrollIntoView({ block: 'start' });
 };
 $('btxt').onclick = () => { let n = 0;
@@ -351,8 +379,8 @@ function pintar() {
     d.className = 'item ' + (it.marcado ? 'on' : 'off');
     d.innerHTML = `<header><label class="switch"><input type="checkbox" ${it.marcado ? 'checked' : ''}>Donar</label><span class="pill ${n}">Riesgo ${it.riesgo.toFixed(0)} %</span></header>
       <textarea aria-label="Texto del SMS"></textarea>
-      <div class="row"><select aria-label="¿Qué es?">${Object.entries(ETIQ).map(([k, t]) => `<option value="${k}" ${k === it.etiqueta ? 'selected' : ''}>${t}</option>`).join('')}</select><span class="mini">${it.mes || ''}${it.fuente === 'xml' ? ' · ' + it.remitente.replace('_', ' ') : ''}</span></div>`;
-    const ta = d.querySelector('textarea'); ta.value = it.texto; ta.oninput = () => it.texto = ta.value;
+      <div class="row"><select aria-label="¿Qué es?">${Object.entries(ETIQ).map(([k, t]) => `<option value="${k}" ${k === it.etiqueta ? 'selected' : ''}>${t}</option>`).join('')}</select><span class="mini">${it.mes || ''}${it.remitente !== 'desconocido' ? ' · ' + it.remitente.replace('_', ' ') : ''}${it.fuente === 'captura_incompleta' ? ' · cortado en la captura' : ''}</span></div>`;
+    const ta = d.querySelector('textarea'); ta.value = anonimizar(it.texto); ta.oninput = () => it.texto = ta.value;
     d.querySelector('select').onchange = e => it.etiqueta = e.target.value;
     d.querySelector('input').onchange = e => { it.marcado = e.target.checked; d.className = 'item ' + (it.marcado ? 'on' : 'off'); contar(); };
     L.appendChild(d);
@@ -372,6 +400,7 @@ $('verbajo').onclick = () => { verBajos = !verBajos; pintar(); };
 $('todos').onclick = () => { visibles().forEach(i => i.marcado = true); pintar(); contar(); };
 $('ninguno').onclick = () => { items.forEach(i => i.marcado = false); pintar(); contar(); };
 $('consiento').onchange = contar;
+$('nombre').onchange = pintar;
 
 /* 4. envío */
 const filas = () => { const hoy = new Date().toISOString();
