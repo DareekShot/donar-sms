@@ -373,6 +373,7 @@ async function leerConGemini(f) {
     body: JSON.stringify({ accion: 'ocr', mime: 'image/jpeg', imagen: await aJpegBase64(f) }) });
   const d = await r.json();
   if (!d.ok) throw new Error(d.error || 'ocr');
+  if (!Array.isArray(d.mensajes)) throw new Error('apps_script_antiguo');   // la implementación no tiene la lectura con Gemini
   if (d.es_sms === false) return [];
   return (d.mensajes || []).map(m => ({ texto: (m.texto || '').trim(), mes: OCRCaptura.mesDe(m.fecha), remitente: REM[d.remitente_tipo] || 'desconocido', incompleto: !!m.incompleto, lector: 'gemini' }));
 }
@@ -385,11 +386,11 @@ async function leerLocal(f) {
 $('fimg').onchange = async e => {
   const files = [...e.target.files]; if (!files.length) return;
   const p = $('ocrprog'); p.hidden = false; p.max = files.length; p.value = 0;
-  let n = 0, usarGemini = !!URL_ENVIO, locales = 0;
+  let n = 0, usarGemini = !!URL_ENVIO, locales = 0, avisoGemini = '';
   for (const f of files) {
     $('estado').textContent = `Leyendo captura ${p.value + 1} de ${files.length}…`;
     let ms = null;
-    if (usarGemini) { try { ms = await leerConGemini(f); } catch (err) { usarGemini = false; console.warn('Gemini no disponible:', err.message); } }
+    if (usarGemini) { try { ms = await leerConGemini(f); } catch (err) { usarGemini = false; avisoGemini = err.message; console.warn('Gemini no disponible:', err.message); } }
     if (!ms) { try { ms = await leerLocal(f); locales++; } catch { $('estado').textContent = 'No se pudo leer la captura. Usa "Pegar varios textos".'; break; } }
     for (const m of ms)
       if (agregar(m.texto, { mes: m.mes, remitente: m.remitente, fuente: (m.incompleto ? 'captura_incompleta' : 'captura') + '_' + m.lector })) {
@@ -399,6 +400,8 @@ $('fimg').onchange = async e => {
   if (worker) { await worker.terminate(); worker = null; }
   p.hidden = true;
   $('estado').textContent = `${n} SMS encontrados en ${files.length} capturas` + (locales ? ' (algunas con el lector del celular, revisa letras sueltas).' : '. Revisa que el texto esté bien.');
+  if (avisoGemini) console.warn('Lectura con Gemini desactivada:', avisoGemini);
+  if (avisoGemini && new URLSearchParams(location.search).has('debug')) $('estado').textContent += ` [Gemini: ${avisoGemini}]`;
   mostrar(); $('rev').scrollIntoView({ block: 'start' });
 };
 $('btxt').onclick = () => { let n = 0;
