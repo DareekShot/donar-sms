@@ -171,7 +171,7 @@ footer{padding:10px 0 40px;text-align:center}
         <b>Toca para elegir el archivo .xml</b><span class="small muted">Se procesa en tu celular</span></label>
     </div>
     <div data-p="img" hidden style="display:grid;gap:14px">
-      <p class="small muted">En iPhone, abre Mensajes → Filtros → <b>Remitentes desconocidos</b> o <b>No deseados</b> y toma capturas de los SMS raros.</p>
+      <p class="small muted">En iPhone, abre Mensajes → Filtros → <b>Remitentes desconocidos</b> o <b>No deseados</b> y toma capturas de los SMS raros. Para leerlas, las capturas se envían a Gemini (Google); el proyecto no guarda las imágenes, solo el texto que tú confirmes.</p>
       <label class="drop" id="dimg"><input type="file" id="fimg" accept="image/*" multiple>
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin:auto;color:var(--accent2)"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
         <b>Toca para elegir capturas</b><span class="small muted">Puedes elegir varias a la vez</span></label>
@@ -196,12 +196,13 @@ footer{padding:10px 0 40px;text-align:center}
 
   <section class="card" id="env" hidden>
     <div class="trust">
-      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Se filtra en tu celular</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Tú eliges qué se envía</div>
       <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.7M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/></svg>Sin números ni nombres</div>
       <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>Solo para la tesis</div>
     </div>
     <details><summary>Detalles de privacidad</summary><ul>
-      <li>Tus SMS se leen y filtran dentro de tu navegador; solo sale lo que marques.</li>
+      <li>El respaldo de Android se lee y filtra dentro de tu navegador. Las capturas se envían a Gemini (Google) solo para leer el texto; no guardamos las imágenes.</li>
+      <li>Solo se guarda lo que tú marques y confirmes.</li>
       <li>Solo vemos mensajes de números que no están en tus contactos.</li>
       <li>Guardamos el texto anonimizado, el mes y el tipo de remitente (código corto, empresa o número). Nunca tu número ni el del remitente.</li>
       <li>Los enlaces se guardan desactivados para que nadie los abra por error.</li>
@@ -231,7 +232,7 @@ footer{padding:10px 0 40px;text-align:center}
 const URL_ENVIO = 'https://script.google.com/macros/s/AKfycbxAR44Zu5iEtaALV-OqcYSQiUPzfM2TEJuPxQ2eVX90VHPdnxcHba_uGX0p3BYKXaGm/exec';
 const CONTACTO = '20225304@aloe.ulima.edu.pe';            // correo de contacto para borrar aportes (ponlo antes de difundir)
 const META = 1000;
-const VERSION = 'donar-sms-0.5';
+const VERSION = 'donar-sms-0.6';
 const UMBRAL_MARCA = 50, UMBRAL_LISTA = 15;
 
 const $ = id => document.getElementById(id);
@@ -358,21 +359,46 @@ async function preparar(f) {
   x.putImageData(im, 0, 0);
   return c;
 }
+// Lectura con Gemini a través del Apps Script (la clave nunca llega al navegador).
+async function aJpegBase64(f) {
+  const bmp = await createImageBitmap(f);
+  const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.88).split(',')[1];
+}
+const REM = { celular: 'celular_pe', codigo_corto: 'codigo_corto', alfanumerico: 'alfanumerico', desconocido: 'desconocido' };
+async function leerConGemini(f) {
+  const r = await fetch(URL_ENVIO, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ accion: 'ocr', mime: 'image/jpeg', imagen: await aJpegBase64(f) }) });
+  const d = await r.json();
+  if (!d.ok) throw new Error(d.error || 'ocr');
+  if (d.es_sms === false) return [];
+  return (d.mensajes || []).map(m => ({ texto: (m.texto || '').trim(), mes: OCRCaptura.mesDe(m.fecha), remitente: REM[d.remitente_tipo] || 'desconocido', incompleto: !!m.incompleto, lector: 'gemini' }));
+}
+let worker = null;
+async function leerLocal(f) {
+  if (!worker) { await cargarTess(); worker = await Tesseract.createWorker('spa'); await worker.setParameters({ tessedit_pageseg_mode: '4' }); }
+  const { data } = await worker.recognize(await preparar(f));
+  return OCRCaptura.parsearCaptura(data.text).map(m => Object.assign(m, { lector: 'local' }));
+}
 $('fimg').onchange = async e => {
   const files = [...e.target.files]; if (!files.length) return;
   const p = $('ocrprog'); p.hidden = false; p.max = files.length; p.value = 0;
-  $('estado').textContent = 'Preparando el lector de texto (la primera vez tarda un poco)…';
-  try { await cargarTess(); } catch { $('estado').textContent = 'No se pudo cargar el lector. Usa "Pegar varios textos".'; return; }
-  const w = await Tesseract.createWorker('spa'); await w.setParameters({ tessedit_pageseg_mode: '4' });
-  let n = 0;
-  for (const f of files) { $('estado').textContent = `Leyendo captura ${p.value + 1} de ${files.length}…`;
-    const { data } = await w.recognize(await preparar(f));
-    for (const m of OCRCaptura.parsearCaptura(data.text))
-      if (agregar(m.texto, { mes: m.mes, remitente: m.remitente, fuente: m.incompleto ? 'captura_incompleta' : 'captura' })) {
-        const it = items[items.length - 1]; it.marcado = !m.incompleto; n++; }
-    p.value++; }
-  await w.terminate(); p.hidden = true;
-  $('estado').textContent = `${n} SMS encontrados en ${files.length} capturas. Revisa el texto: el lector puede equivocarse en letras sueltas.`;
+  let n = 0, usarGemini = !!URL_ENVIO, locales = 0;
+  for (const f of files) {
+    $('estado').textContent = `Leyendo captura ${p.value + 1} de ${files.length}…`;
+    let ms = null;
+    if (usarGemini) { try { ms = await leerConGemini(f); } catch (err) { usarGemini = false; console.warn('Gemini no disponible:', err.message); } }
+    if (!ms) { try { ms = await leerLocal(f); locales++; } catch { $('estado').textContent = 'No se pudo leer la captura. Usa "Pegar varios textos".'; break; } }
+    for (const m of ms)
+      if (agregar(m.texto, { mes: m.mes, remitente: m.remitente, fuente: (m.incompleto ? 'captura_incompleta' : 'captura') + '_' + m.lector })) {
+        items[items.length - 1].marcado = !m.incompleto; n++; }
+    p.value++;
+  }
+  if (worker) { await worker.terminate(); worker = null; }
+  p.hidden = true;
+  $('estado').textContent = `${n} SMS encontrados en ${files.length} capturas` + (locales ? ' (algunas con el lector del celular, revisa letras sueltas).' : '. Revisa que el texto esté bien.');
   mostrar(); $('rev').scrollIntoView({ block: 'start' });
 };
 $('btxt').onclick = () => { let n = 0;
@@ -390,7 +416,7 @@ function pintar() {
     d.className = 'item ' + (it.marcado ? 'on' : 'off');
     d.innerHTML = `<header><label class="switch"><input type="checkbox" ${it.marcado ? 'checked' : ''}>Donar</label><span class="pill ${n}">Riesgo ${it.riesgo.toFixed(0)} %</span></header>
       <textarea aria-label="Texto del SMS"></textarea>
-      <div class="row"><select aria-label="¿Qué es?">${Object.entries(ETIQ).map(([k, t]) => `<option value="${k}" ${k === it.etiqueta ? 'selected' : ''}>${t}</option>`).join('')}</select><span class="mini">${it.mes || ''}${it.remitente !== 'desconocido' ? ' · ' + it.remitente.replace('_', ' ') : ''}${it.fuente === 'captura_incompleta' ? ' · cortado en la captura' : ''}</span></div>`;
+      <div class="row"><select aria-label="¿Qué es?">${Object.entries(ETIQ).map(([k, t]) => `<option value="${k}" ${k === it.etiqueta ? 'selected' : ''}>${t}</option>`).join('')}</select><span class="mini">${it.mes || ''}${it.remitente !== 'desconocido' ? ' · ' + it.remitente.replace('_', ' ') : ''}${it.fuente.startsWith('captura_incompleta') ? ' · cortado en la captura' : ''}</span></div>`;
     const ta = d.querySelector('textarea'); ta.value = anonimizar(it.texto); ta.oninput = () => it.texto = ta.value;
     d.querySelector('select').onchange = e => it.etiqueta = e.target.value;
     d.querySelector('input').onchange = e => { it.marcado = e.target.checked; d.className = 'item ' + (it.marcado ? 'on' : 'off'); contar(); };

@@ -83,6 +83,6 @@
     }).filter(m => m.texto.length >= 12 && palabras(m.texto) >= 3);
   }
 
-  const api = { parsearCaptura, tipoRemitente };
+  const api = { parsearCaptura, tipoRemitente, mesDe: (l, hoy = new Date()) => mesDe(l || '', hoy) };
   if (typeof module !== 'undefined') module.exports = api; else raiz.OCRCaptura = api;
 })(this);

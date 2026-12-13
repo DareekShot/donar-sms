@@ -21,3 +21,10 @@ Mientras `URL_ENVIO` esté vacía, la página solo permite descargar un .json.
 ## Antes de difundir
 - Confirmar con el asesor si hace falta el comité de ética.
 - Poner un correo de contacto real al pie de la página.
+
+## Lectura de capturas con Gemini (v0.6)
+- La página manda cada captura (JPEG, máx. 2000 px) al Apps Script con `accion: 'ocr'`; el Apps Script llama a Gemini con la clave guardada en *Propiedades de la secuencia de comandos* (`GEMINI_API_KEY`, opcional `GEMINI_MODELO`). La clave nunca llega al navegador.
+- Gemini devuelve cada SMS por separado (texto literal, fecha mostrada, si está cortado) y el tipo de remitente, nunca el número.
+- Límite: 40 capturas por minuto y 1500 por día (constantes al inicio del Apps Script).
+- Si Gemini falla (sin clave, límite, red), la página usa el lector local (Tesseract) automáticamente.
+- En el editor de Apps Script, `probarClave` comprueba la clave (Ejecutar y ver el registro).
