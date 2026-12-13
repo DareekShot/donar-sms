@@ -84,7 +84,7 @@ function leerCaptura(c) {
     headers: { 'x-goog-api-key': clave }, muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) return { ok: false, error: 'gemini_' + r.getResponseCode(), detalle: r.getContentText().slice(0, 300) };
   try {
-    const t = JSON.parse(r.getContentText()).candidates[0].content.parts[0].text;
+    const t = JSON.parse(r.getContentText()).candidates[0].content.parts.filter(p => !p.thought && p.text).map(p => p.text).join('');
     const d = JSON.parse(t);
     return { ok: true, modelo: modelo, es_sms: d.es_sms, remitente_tipo: d.remitente_tipo, mensajes: (d.mensajes || []).slice(0, 30) };
   } catch (err) {
